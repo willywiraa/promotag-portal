@@ -22,7 +22,11 @@ runs on a VM ([DEPLOY-VM.md](DEPLOY-VM.md)); the extension works the same way ex
 
 1. Go to [make.powerautomate.com](https://make.powerautomate.com) → **+ Create** → **Instant cloud flow**.
    Name it `Promo Tag reply`, choose the trigger **When a Teams webhook request is received**, then click **Create**.
-2. In the trigger, set **Who can trigger the flow?** to **Anyone**.
+2. In the trigger, set **Who can trigger the flow?** to **Anyone**. Then open the trigger's **Settings**
+   tab, turn **Concurrency control** on and set **Degree of Parallelism** to **1**. The flow then handles
+   one reply at a time, in the order the portal sends them, so a card's replies keep their order and
+   the "Run by …" one stays at the bottom. (Power Automate may warn that this can't be turned off
+   again; that's fine.)
 3. Add the actions below in this order. **Rename each action right after adding it**: click its title at
    the top of the panel and type the name shown. The expressions only work with these exact names.
    Where a value says *expression*, click in the field, choose **fx** (new designer) or the **Expression**
@@ -72,14 +76,16 @@ that were skipped or did not run get no reply.
 ### Update an existing flow (version 1.9)
 
 If you made the flow before version 1.9, it has actions a to e, and the last one is **Post reply**.
-Two changes, about 3 minutes. The HTTP URL stays the same, so the portal needs no change.
+Three changes, about 5 minutes. The HTTP URL stays the same, so the portal needs no change.
 
 1. Open the flow and click **Edit**. Hover over the arrow between **Find alert** and **Post reply**,
    click **+** → **Add an action**, and add **Filter array**. Rename it `Later tags here` and set it up
    as action **e** in the table above. It must sit between **Find alert** and **Post reply**.
 2. Click **Post reply**. Under **Advanced parameters**, click the purple **fx** pill in **Body**, delete
    it, and add expression **C** above in its place.
-3. Click **Save**. The next run's replies show "Run by …" once per card.
+3. Click the trigger (**When a Teams webhook request is received**), open its **Settings** tab, turn
+   **Concurrency control** on and set **Degree of Parallelism** to **1** (see step 1.2 above).
+4. Click **Save**. The next run's replies show "Run by …" once per card, under its last reply.
 
 ## 2. Connect the portal (2 minutes)
 
@@ -163,6 +169,7 @@ still works.
 | **Send test** says the workflow refused the request | Set the trigger's **Who can trigger the flow?** to **Anyone**. |
 | The test was sent, but nothing appears in Teams | Open the flow's **Run history**. The failed step shows the error. Check the link in `Channel link`. |
 | "Run by …" shows under more than one reply of the same card | The flow is from before version 1.9: [update it](#update-an-existing-flow-version-19). |
+| "Run by …" is under a reply in the middle of the card, or replies are out of order | The flow runs replies side by side: set the trigger's **Concurrency control** to **1** (step 1.2). |
 | **Save** fails with an error about `Later_tags_here` | The new **Filter array** must be named exactly `Later tags here` and sit between **Find alert** and **Post reply**. |
 | A reply appears as a new message, not in the alert's thread | None of the channel's latest 50 posts contains that tag's code followed by `\|\|` (for example `956 \|\|`). |
 | Some replies arrived, then **Teams reply not sent for …** | The portal stops at the first reply that fails. Click **Retry Teams reply**: it sends only the tags listed. |

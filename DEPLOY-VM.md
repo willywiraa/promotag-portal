@@ -195,7 +195,7 @@ moved or rebuilt; the VM's name keeps working if it points to the same site.
 
 With this, **Load from Daily Alert** appears under the tag rows. It reads `DAILY_ALERT_ARCHIVE` on the
 MasterData database (10.100.32.70), the table where every Daily Alert is kept after it is sent to
-Teams. It lists that day's promo tags (or the last 3 or 7 days), with the ones History shows as done
+Teams. It lists that day's promo tags (or the last 3 or 7 days) in card order, oldest first, with the ones History shows as done
 unticked. Tick the ones you want, click **Add N tags**, then **Execute** as usual.
 
 The portal reads the table only when someone clicks the button. It never writes to it, never checks it

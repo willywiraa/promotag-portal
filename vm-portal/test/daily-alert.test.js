@@ -73,15 +73,29 @@ test('promo tags only, the newest alert per tag, done when History last set that
   const r = await da.load(3);
   assert.strictEqual(r.ok, true);
   assert.strictEqual(r.days, 3);
-  assert.deepStrictEqual(r.items.map((it) => `${it.code}=${it.desc}`), ['1088=ELITE 5 FOR $17.80', '1073=1 FOR 35% OFF', '959=$30 OFF $199']);
-  assert.strictEqual(r.items[0].at, '2026-11-24T09:30:00');
-  assert.strictEqual(r.items[1].line, '1073 || 1 FOR 35% OFF', 'spaces squashed, original wording kept');
+  assert.deepStrictEqual(r.items.map((it) => `${it.code}=${it.desc}`), ['959=$30 OFF $199', '1073=1 FOR 35% OFF', '1088=ELITE 5 FOR $17.80'], 'oldest alert first, as on the cards');
+  const by = Object.fromEntries(r.items.map((it) => [it.code, it]));
+  assert.strictEqual(by['1088'].at, '2026-11-24T09:30:00', 'the newest alert for 1088');
+  assert.strictEqual(by['1073'].line, '1073 || 1 FOR 35% OFF', 'spaces squashed, original wording kept');
   assert.deepStrictEqual(r.skipped, ['MT || Count: 0', 'TLOG || Count: 98']);
   assert.strictEqual(r.older, 1);
   assert.strictEqual(r.errors.length, 1, 'a promo line without a code is reported');
-  assert.strictEqual(r.items[0].done, undefined, '1088: History set the older value, so the new alert is still to do');
-  assert.strictEqual(r.items[1].done, undefined, '1073: the last run failed');
-  assert.deepStrictEqual(r.items[2].done, { at: 1764000000000, by: 'willy' }, '959: done');
+  assert.strictEqual(by['1088'].done, undefined, '1088: History set the older value, so the new alert is still to do');
+  assert.strictEqual(by['1073'].done, undefined, '1073: the last run failed');
+  assert.deepStrictEqual(by['959'].done, { at: 1764000000000, by: 'willy' }, '959: done');
+});
+
+test('card order: the 2 Dec card (1121 at 3:54 PM, 1122 at 3:56 PM) runs 1121 first, so 1122 ends the thread', async () => {
+  const rows = [ // as the query returns them: newest first; same-time rows in any order
+    { at: '2026-12-02T15:56:10', message: '1122 || ELITE $10 OFF $100' },
+    { at: '2026-12-02T15:54:30', message: '1121 || ELITE $5 OFF $65' },
+    { at: '2026-12-02T09:00:00', message: '1131 || B' },
+    { at: '2026-12-02T09:00:00', message: '1130 || A' },
+  ];
+  const { da, configure } = setup(async () => ({ ok: true, rows }));
+  configure();
+  const r = await da.load(1);
+  assert.deepStrictEqual(r.items.map((it) => it.code), ['1130', '1131', '1121', '1122']);
 });
 
 test('a range outside Today / 3 / 7 days falls back to 3; the same range at once runs one query', async () => {

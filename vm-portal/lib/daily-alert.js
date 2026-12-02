@@ -43,7 +43,7 @@ function runQuery(configFile, days) {
 }
 
 /**
- * Archive rows (newest first) -> one candidate per tag code, the newest alert for it.
+ * Archive rows (newest first) -> one candidate per tag code, the newest alert for it, oldest first.
  * `lastDone(code)`: the newest History run of that tag that saved or found its value, or null.
  */
 async function toCandidates(rows, parser, lastDone) {
@@ -68,6 +68,9 @@ async function toCandidates(rows, parser, lastDone) {
     }
     items.push({ code: r.code, desc: r.desc, line, at: row.at || '' });
   }
+  // Card order: oldest alert first (then by code), so the run and its Teams replies follow the cards and
+  // the "Run by …" reply ends up at the bottom of each thread.
+  items.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : Number(a.code) - Number(b.code)));
   for (const it of items) {
     const run = await lastDone(it.code);
     // Done only if the last value set is this alert's value (a later alert can ask for another one).

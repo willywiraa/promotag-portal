@@ -595,7 +595,7 @@ async function captureNow(runId) {
 // replies with that tag's line under its own Daily Alert post (see TEAMS-SETUP.md). The flow's URL is
 // in Settings; screenshots stay in History.
 const teamsPosting = new Set(); // batch ids being posted (completion and retry can race)
-const TEAMS_GAP_MS = 400; // between two calls, so a long run doesn't arrive as one burst
+const TEAMS_GAP_MS = 1500; // between two calls: replies reach the flow, which runs one at a time, in order
 
 /** The flow's URL, once access to it is granted. */
 async function teamsWebhook() {
