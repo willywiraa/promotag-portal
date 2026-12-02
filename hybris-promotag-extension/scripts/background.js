@@ -674,15 +674,26 @@ async function postToTeams(batchId, retry) {
   try {
     await setTeams('sending');
     const hook = await teamsWebhook();
-    // "Run by …" only under the last reply of each card: each request names the tags still to come, and
-    // the flow adds the line when its post holds none of them (labelled: the guess for an older flow).
-    // A retry counts only what it sends: those replies come after the ones already in the thread.
+    // One reply per card, "Run by …" at its bottom: each request names the tags still to come (`later`)
+    // and carries this tag and the run's earlier ones (`card`); the flow posts when the card's post holds
+    // none of the later tags, with the entries that belong to that post. A retry sends what is left, still
+    // with the earlier tags, since a card's reply is posted only with its last tag.
+    // labelled: the guess for an older flow that posts one reply per tag.
     const labelled = Teams.labelCodes(todo);
+    const reported = batch.items.filter((x) => Teams.isReported(x));
+    const images = new Map(); // code -> screenshot, read once
+    const imageOf = async (x) => {
+      if (settings.teamsScreenshots === false) return undefined;
+      if (!images.has(x.code)) images.set(x.code, await tagImage(x));
+      return images.get(x.code);
+    };
     for (const [i, it] of todo.entries()) {
       if (i) await sleep(TEAMS_GAP_MS);
-      const image = settings.teamsScreenshots !== false ? await tagImage(it) : undefined;
+      const image = await imageOf(it);
       const later = todo.slice(i + 1).map((t) => t.code);
-      await postToWebhook(hook.url, Teams.buildPayload(it, image, batch, labelled.has(it.code), later));
+      const card = [];
+      for (const x of reported.slice(0, reported.indexOf(it) + 1)) card.push(Teams.cardEntry(x, await imageOf(x)));
+      await postToWebhook(hook.url, Teams.buildPayload(it, image, batch, labelled.has(it.code), later, card));
       sent.push(it.code);
       await setTeams('sending');
     }

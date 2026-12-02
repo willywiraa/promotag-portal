@@ -123,14 +123,14 @@
     return image && image.bytes && image.bytes.length <= MAX_IMAGE_BYTES && IMAGE_TYPES.has(image.contentType) ? image : null;
   }
 
-  /** The <img> for hosted content 1, at most SHOW_WIDTH wide. */
-  function inlineImage(image, alt) {
+  /** The <img> for hosted content `id` (1 unless several images share a message), at most SHOW_WIDTH wide. */
+  function inlineImage(image, alt, id = '1') {
     const size = imageSize(image.bytes);
     const w = size && size.width ? Math.min(SHOW_WIDTH, size.width) : 0;
     const dims = w ? ` width="${w}" height="${Math.round((size.height * w) / size.width)}"` : '';
     return {
-      html: `<p><img src="../hostedContents/1/$value" alt="${esc(alt)}"${dims}></p>`,
-      hostedContents: [{ '@microsoft.graph.temporaryId': '1', contentBytes: toBase64(image.bytes), contentType: image.contentType }],
+      html: `<p><img src="../hostedContents/${id}/$value" alt="${esc(alt)}"${dims}></p>`,
+      hostedContents: [{ '@microsoft.graph.temporaryId': String(id), contentBytes: toBase64(image.bytes), contentType: image.contentType }],
     };
   }
 
@@ -170,14 +170,25 @@
     return message;
   }
 
-  /** The reply without "Run by …": its line, then the screenshot or the pointer to History. */
-  function replyParts(it, image) {
+  /** The reply without "Run by …": its line, then the screenshot (hosted content `id`) or the pointer to History. */
+  function replyParts(it, image, id) {
     const line = `<p><b>${esc(it.code)}</b>&emsp;${esc(replyText(it))}</p>`;
     if (image === undefined) return { content: line };
     const ok = usable(image);
     if (!ok) return { content: line + NO_SHOT };
-    const img = inlineImage(ok, `Tag ${it.code} after the update`);
+    const img = inlineImage(ok, `Tag ${it.code} after the update`, id);
     return { content: line + img.html, hostedContents: img.hostedContents };
+  }
+
+  /**
+   * One tag's part of a card's combined reply: its line and screenshot, the image under its own id (the
+   * tag code), so the parts of several tags can share one message.
+   */
+  function cardEntry(it, image) {
+    const parts = replyParts(it, image, it.code);
+    const entry = { match: `${it.code} ||`, content: parts.content };
+    if (parts.hostedContents) entry.image = parts.hostedContents[0];
+    return entry;
   }
 
   function byLine(batch, it) {
@@ -185,23 +196,28 @@
   }
 
   /**
-   * Request for the workflow for one tag of the batch: the flow replies under the newest channel post
-   * containing "<code> ||" (that tag's Daily Alert), or posts a new message.
-   * - message: the reply as the portal guesses it (label: see labelCodes), for a flow not updated yet;
-   * - content + label: the reply's HTML without "Run by …", and that line on its own;
-   * - later: "<code> ||" of the tags sent after this one. The updated flow (TEAMS-SETUP.md, step 1) adds
-   *   `label` only when the post it replies under contains none of them: the card's last reply.
+   * Request for the workflow for one tag of the batch. The flow finds the newest channel post containing
+   * "<code> ||" (that tag's Daily Alert). The current flow (TEAMS-SETUP.md, step 1, since version 2.0):
+   * - later: "<code> ||" of the tags sent after this one. If the post holds one of them, this is not the
+   *   card's last tag and the flow posts nothing;
+   * - otherwise it posts one reply for the card: the `card` entries whose code is in that post (this
+   *   tag's always), in run order, each line with its screenshot, then `label` ("Run by …") at the
+   *   bottom; `reply` is the empty message it fills in.
+   * `card`: this tag and the ones before it in the run, as cardEntry builds them.
+   * Older flows read only these: message (one reply per tag; label: the guess of labelCodes), and
+   * content + label + later (version 1.9).
    */
-  function buildPayload(it, image, batch, label, later) {
-    const message = buildReply(it, image, batch, label);
+  function buildPayload(it, image, batch, label, later, card) {
     return {
       source: 'promo-tag-portal',
-      version: 2,
+      version: 3,
       match: `${it.code} ||`,
-      message,
+      message: buildReply(it, image, batch, label),
       content: replyParts(it, image).content,
       label: batch ? byLine(batch, it) : '',
       later: (later || []).map((code) => `${code} ||`),
+      reply: { body: { contentType: 'html', content: '' } },
+      card: card || [cardEntry(it, image)],
     };
   }
 
@@ -209,9 +225,11 @@
   function buildPayloads({ batch, images }) {
     const items = batch.items.filter(isReported);
     const labelled = labelCodes(items);
+    const imageOf = (x) => (images ? images[x.code] || null : undefined);
+    const entries = items.map((x) => cardEntry(x, imageOf(x)));
     return items.map((it, i) => ({
       code: it.code,
-      payload: buildPayload(it, images ? images[it.code] || null : undefined, batch, labelled.has(it.code), items.slice(i + 1).map((x) => x.code)),
+      payload: buildPayload(it, imageOf(it), batch, labelled.has(it.code), items.slice(i + 1).map((x) => x.code), entries.slice(0, i + 1)),
     }));
   }
 
@@ -225,7 +243,12 @@
       content += `<p>The latest screenshot, to check that screenshots arrive:</p>${img.html}`;
       Object.assign(message, { body: { contentType: 'html', content }, hostedContents: img.hostedContents });
     }
-    return { source: 'promo-tag-portal', version: 2, test: true, match: 'Daily Alert', message, content: message.body.content, label: '', later: [] };
+    const card = [{ match: 'Daily Alert', content: message.body.content }];
+    if (message.hostedContents) card[0].image = message.hostedContents[0];
+    return {
+      source: 'promo-tag-portal', version: 3, test: true, match: 'Daily Alert', message, content: message.body.content, label: '', later: [],
+      reply: { body: { contentType: 'html', content: '' } }, card,
+    };
   }
 
   PTAE.teams = {
@@ -239,6 +262,7 @@
     formatWhen,
     runLabel,
     labelCodes,
+    cardEntry,
     alertKey,
     imageSize,
     toBase64,

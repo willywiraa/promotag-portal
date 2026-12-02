@@ -68,7 +68,10 @@
     assertEqual(hc['@microsoft.graph.temporaryId'], '1', 'matches the img src');
     assertEqual(hc.contentType, 'image/jpeg');
     assertEqual(hc.contentBytes, T.toBase64(jpeg));
-    assertEqual(Object.keys(payload).join(','), 'source,version,match,message,content,label,later', 'the fields the flow reads');
+    assertEqual(Object.keys(payload).join(','), 'source,version,match,message,content,label,later,reply,card', 'the fields the flow reads');
+    assertEqual(payload.card.length, 1);
+    assertEqual(payload.card[0].image['@microsoft.graph.temporaryId'], '963', 'in a card reply, each screenshot has its tag code as id');
+    assert(payload.card[0].content.includes('<img src="../hostedContents/963/$value"'), 'its line points to that id');
     assertEqual(payload.content, payload.message.body.content.slice(0, -BY.length), 'content: the same reply without the line');
     assertEqual(payload.label, BY);
   });
@@ -273,11 +276,14 @@
     assertEqual(T.buildReply(it).body.content, '<p><b>&lt;b&gt;9&lt;/b&gt;</b>&emsp;&quot;x&quot; → &lt;i&gt;A&lt;/i&gt; &amp; B ✅</p>');
   });
 
-  test('payloads: what the flow reads (match, message; content, label and later for the updated flow)', () => {
+  test('payloads: what the flow reads (match, later, card, reply, label; message and content for older flows)', () => {
     const [p, q] = T.buildPayloads({ batch: finished(['956', 'A', 'success', { oldDesc: 'B' }], ['959', 'C', 'success', { oldDesc: 'D' }]) });
-    assertEqual(Object.keys(p.payload).join(','), 'source,version,match,message,content,label,later');
+    assertEqual(Object.keys(p.payload).join(','), 'source,version,match,message,content,label,later,reply,card');
     assertEqual(p.payload.match, '956 ||');
-    assertEqual(p.payload.version, 2);
+    assertEqual(p.payload.version, 3);
+    assertEqual(JSON.stringify(p.payload.reply), '{"body":{"contentType":"html","content":""}}', 'the empty message the flow fills in');
+    assertEqual(p.payload.card.map((e) => e.match).join(' | '), '956 ||', 'card: this tag');
+    assertEqual(q.payload.card.map((e) => `${e.match} ${e.content}`).join(' | '), '956 || <p><b>956</b>&emsp;B → A ✅</p> | 959 || <p><b>959</b>&emsp;D → C ✅</p>', 'card: the earlier tags too, in run order');
     assertEqual(p.payload.message.body.content, '<p><b>956</b>&emsp;B → A ✅</p>', 'message: the guess for a flow not updated yet');
     assertEqual(p.payload.content, '<p><b>956</b>&emsp;B → A ✅</p>');
     assertEqual(p.payload.label, BY, 'the line on its own, for the flow to add');
@@ -289,11 +295,13 @@
     assertEqual(t.content, t.message.body.content, 'the updated flow posts the test reply as it is');
     assertEqual(t.label, '');
     assertEqual(JSON.stringify(t.later), '[]');
+    assertEqual(JSON.stringify(t.card), JSON.stringify([{ match: 'Daily Alert', content: t.message.body.content }]), 'the card flow posts the test reply as it is');
     assertMatch(t.message.body.content, /test reply from willy/);
     assertEqual(t.message.hostedContents, undefined);
     const withShot = T.buildTestPayload({ operator: 'willy', image: { bytes: fakeJpeg(1600, 900), contentType: 'image/jpeg' } });
     assertMatch(withShot.message.body.content, /to check that screenshots arrive:<\/p><p><img src="\.\.\/hostedContents\/1\/\$value"/);
     assertEqual(withShot.message.hostedContents.length, 1);
+    assertEqual(withShot.card[0].image, withShot.message.hostedContents[0], 'and its screenshot');
   });
 
   runTests();

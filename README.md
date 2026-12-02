@@ -100,17 +100,15 @@ Data lives in this browser profile (IndexedDB). It stays until you delete it or 
 
 ## Teams reply
 
-When a run finishes, the portal sends each tag's result to your Power Automate flow, which replies
-under that tag's own Daily Alert with one line, for example `959  2 FOR $82.00 → $30 OFF $199 ✅`
-(also `✅ already set` or `❌ failed`), and below it the screenshot of the updated tag as proof, taken
-from that tag's own run (for a failed tag, the screenshot of the failure). Under each Daily Alert
-card, the last reply ends with who ran it and when, for example
-`Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08`: the portal user who started the run, and
-when that tag finished, in the time zone of the computer running the portal (the VM's, for the VM
-portal). The flow decides which reply is a card's last, because only it sees which alert each reply
-goes under: each call lists the tags still to come ([TEAMS-SETUP.md](TEAMS-SETUP.md), step 1, action
-**e**). A flow made before version 1.9 needs that action added; until then the portal guesses from
-the tags' alert times, and the line can repeat within a card.
+When a run finishes, the portal sends the results to your Power Automate flow, which replies under
+each Daily Alert card with one message for the card's tags: per tag one line, for example
+`959  2 FOR $82.00 → $30 OFF $199 ✅` (also `✅ already set` or `❌ failed`), with the screenshot of
+the updated tag as proof below it (for a failed tag, the screenshot of the failure), and at the very
+bottom who ran it and when, for example `Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08`:
+the portal user who started the run, and when the card's last tag finished, in the time zone of the
+computer running the portal (the VM's, for the VM portal). The flow groups the tags by card, because
+only it sees which alert each tag is on ([TEAMS-SETUP.md](TEAMS-SETUP.md), step 1). A flow made before
+version 2.0 replies once per tag instead.
 
 Tags that were skipped or did not run, and failures of the environment (for example the VPN was
 down), get no reply. All screenshots and full details also stay in History. The run view shows
