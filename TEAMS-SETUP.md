@@ -4,8 +4,8 @@ Version 1.2 adds two Teams features:
 
 - **Auto-reply.** When a run finishes, the portal replies under each Daily Alert card with **one
   message** for all the card's tags (since version 2.0): for each tag a line, for example
-  `959  2 FOR $82.00 → $30 OFF $199 ✅`, with the screenshot of the updated tag as proof below it, and
-  at the very bottom who ran it and when, for example
+  `959  2 FOR $82.00 → $30 OFF $199 ✅`, with the screenshot of the updated tag as proof below it and a
+  blank line after it, and at the very bottom, in italics, who ran it and when, for example
   `Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08`. All screenshots also stay in the
   portal's History.
 - **"Open in Promo Tag Portal" button** on the alert card. One click opens the portal with the tags

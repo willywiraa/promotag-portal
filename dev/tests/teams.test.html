@@ -11,7 +11,8 @@
   const B = PTAE.batch;
   const BASE = 'https://backoffice.example.com/backoffice/';
   const AT = new Date(2026, 9, 22, 15, 8, 30).getTime(); // local time, as the replies show it
-  const BY = '<p>Run by willy via Promo Tag Portal · 22 Oct 2026, 15:08</p>';
+  const BY = '<p><i>Run by willy via Promo Tag Portal · 22 Oct 2026, 15:08</i></p>'; // a line of its own, in italics
+  const GAP = '<p>&nbsp;</p>'; // the blank line after each tag of a card reply
 
   /** A batch run to the end at AT: each arg is [code, newDesc, outcome?, resultExtra?]; no outcome = never ran. */
   function finished(...rows) {
@@ -94,18 +95,18 @@
   test('reply: the last line says who started the run and when the tag finished', () => {
     const b = Object.assign(finished(['963', '1 FOR 10% OFF', 'success', { oldDesc: '2 FOR $83.40' }]), { operator: 'watsons' });
     assertEqual(T.runLabel(b, b.items[0]), 'Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08', 'the agreed format');
-    assertMatch(T.buildPayloads({ batch: b })[0].payload.message.body.content, /✅<\/p><p>Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08<\/p>$/);
+    assertMatch(T.buildPayloads({ batch: b })[0].payload.message.body.content, /✅<\/p><p><i>Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08<\/i><\/p>$/);
     const early = Object.assign({}, b.items[0], { finishedAt: new Date(2027, 0, 5, 9, 3).getTime() });
     assertEqual(T.runLabel(b, early), 'Run by watsons via Promo Tag Portal · 5 Jan 2027, 09:03', 'day as is, time with two digits');
     // Under one card, only the last reply says it, with that tag's own finish time (not the run's last update).
     const two = finished(['956', 'A', 'success', { oldDesc: 'B' }], ['959', 'C', 'success', { oldDesc: 'D' }]);
     two.items[1].finishedAt = AT + 60000;
     two.updatedAt = AT + 3600000;
-    assertEqual(T.buildPayloads({ batch: two }).map((r) => (/· (.*)<\/p>$/.exec(r.payload.message.body.content) || [0, 'none'])[1]).join(' | '), 'none | 22 Oct 2026, 15:09');
+    assertEqual(T.buildPayloads({ batch: two }).map((r) => (/· (.*)<\/i><\/p>$/.exec(r.payload.message.body.content) || [0, 'none'])[1]).join(' | '), 'none | 22 Oct 2026, 15:09');
     // The user ID as typed at login is escaped; a run from before 1.6 (no finish time) shows its last update.
     const odd = Object.assign({}, b, { operator: 'a<b>&c', updatedAt: AT });
     odd.items = [Object.assign({}, b.items[0], { finishedAt: null })];
-    assertMatch(T.buildPayloads({ batch: odd })[0].payload.message.body.content, /<p>Run by a&lt;b&gt;&amp;c via Promo Tag Portal · 22 Oct 2026, 15:08<\/p>$/);
+    assertMatch(T.buildPayloads({ batch: odd })[0].payload.message.body.content, /<p><i>Run by a&lt;b&gt;&amp;c via Promo Tag Portal · 22 Oct 2026, 15:08<\/i><\/p>$/);
     assertEqual(T.runLabel({ operator: '' }, {}), 'Run via Promo Tag Portal');
   });
 
@@ -283,7 +284,7 @@
     assertEqual(p.payload.version, 3);
     assertEqual(JSON.stringify(p.payload.reply), '{"body":{"contentType":"html","content":""}}', 'the empty message the flow fills in');
     assertEqual(p.payload.card.map((e) => e.match).join(' | '), '956 ||', 'card: this tag');
-    assertEqual(q.payload.card.map((e) => `${e.match} ${e.content}`).join(' | '), '956 || <p><b>956</b>&emsp;B → A ✅</p> | 959 || <p><b>959</b>&emsp;D → C ✅</p>', 'card: the earlier tags too, in run order');
+    assertEqual(q.payload.card.map((e) => `${e.match} ${e.content}`).join(' | '), `956 || <p><b>956</b>&emsp;B → A ✅</p>${GAP} | 959 || <p><b>959</b>&emsp;D → C ✅</p>${GAP}`, 'card: the earlier tags too, in run order, each followed by a blank line');
     assertEqual(p.payload.message.body.content, '<p><b>956</b>&emsp;B → A ✅</p>', 'message: the guess for a flow not updated yet');
     assertEqual(p.payload.content, '<p><b>956</b>&emsp;B → A ✅</p>');
     assertEqual(p.payload.label, BY, 'the line on its own, for the flow to add');

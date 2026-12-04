@@ -70,7 +70,8 @@
   const HOOK = 'https://hook.example.com/workflows/abc/triggers/manual/paths/invoke?api-version=1&sig=s3cr3t';
   const SENDER = { id: 'test', url: 'chrome-extension://test/popup/popup.html' };
   const AT = new Date(2026, 9, 22, 15, 8, 30).getTime(); // when the tags finished (local time)
-  const BY = '<p>Run by willy via Promo Tag Portal · 22 Oct 2026, 15:08</p>';
+  const BY = '<p><i>Run by willy via Promo Tag Portal · 22 Oct 2026, 15:08</i></p>'; // a line of its own, in italics
+  const GAP = '<p>&nbsp;</p>'; // the blank line after each tag of a card reply
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (fn, ms = 20000) => {
     const end = performance.now() + ms;
@@ -217,7 +218,7 @@
     hookStatus = 202;
     await handleUi({ type: 'UI_TEAMS_RETRY' }, SENDER); // later, by willy (the portal login of this test)
     // 956 went out without the line (959, the card's last tag, carries it); 959 failed, then Retry sent it.
-    assertEqual(calls.hooks.map((h) => `${h.body.match} ${(/<p>(Run by [^<]*)<\/p>$/.exec(h.body.message.body.content) || [0, '-'])[1]}`).join(' | '), [
+    assertEqual(calls.hooks.map((h) => `${h.body.match} ${(/<p><i>(Run by [^<]*)<\/i><\/p>$/.exec(h.body.message.body.content) || [0, '-'])[1]}`).join(' | '), [
       '956 || -',
       '959 || Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:09',
       '959 || Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:09',
@@ -265,7 +266,7 @@
     assertEqual(JSON.stringify(threads), JSON.stringify({ B: ['1117', '1116 + Run by'], A: ['1115', '1114', '1113 + Run by'] }));
     const first = calls.hooks[0].body;
     assertEqual(first.content, '<p><b>1117</b>&emsp;Buy 2 Save $5 → $29 OFF $152 ✅</p>', 'content: the reply without the line');
-    assertEqual(first.label, '<p>Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08</p>');
+    assertEqual(first.label, '<p><i>Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08</i></p>');
     assertEqual(first.later.join(','), '1116 ||,1115 ||,1114 ||,1113 ||');
     assert(/Run by/.test(first.message.body.content), 'message: the old guess (1117 alone in its minute), for a flow not updated yet');
     // A flow that is not updated posts `message`: the line repeats as before, nothing is lost.
@@ -318,7 +319,7 @@
     assertEqual(lines(alone), '1200');
     for (const m of [replyB, replyA, alone]) {
       assertEqual((m.body.content.match(/Run by/g) || []).length, 1, 'the line once');
-      assert(m.body.content.endsWith('<p>Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08</p>'), `at the very bottom: ${m.body.content.slice(-80)}`);
+      assert(m.body.content.endsWith(`${GAP}<p><i>Run by watsons via Promo Tag Portal · 22 Oct 2026, 15:08</i></p>`), `at the very bottom, after a blank line, in italics: ${m.body.content.slice(-90)}`);
     }
     assertMatch(replyA.body.content, /<b>1113<\/b>&emsp;\$67 OFF \$302 ❌ failed<\/p><p><i>\(screenshot in the portal's History\)<\/i><\/p>/);
     // Each screenshot under its own id, referenced by its own line.
@@ -340,7 +341,8 @@
     await settled();
     const posts = calls.hooks.map((h) => cardFlow(channel, h.body)).filter(Boolean);
     assertEqual(posts.length, 1);
-    assertEqual(posts[0].message.body.content, '<p><b>1121</b>&emsp;Buy 2 Save $25 → ELITE $5 OFF $65 ✅</p><p><b>1122</b>&emsp;Buy 2 Save $30 → ELITE $10 OFF $100 ✅</p>' + BY.replace('willy', 'watsons'));
+    assertEqual(posts[0].message.body.content, '<p><b>1121</b>&emsp;Buy 2 Save $25 → ELITE $5 OFF $65 ✅</p>' + GAP +
+      '<p><b>1122</b>&emsp;Buy 2 Save $30 → ELITE $10 OFF $100 ✅</p>' + GAP + BY.replace('willy', 'watsons'), 'a blank line between the tags and before "Run by"');
     assertEqual(posts[0].message.hostedContents, undefined, 'no screenshots: no hostedContents');
   });
 

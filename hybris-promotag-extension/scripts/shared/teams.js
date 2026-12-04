@@ -84,6 +84,7 @@
   const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // larger images are left out; the reply points to History
   const SHOW_WIDTH = 600; // shown at most this wide in Teams; a click opens the full size
   const IMAGE_TYPES = new Set(['image/jpeg', 'image/png']);
+  const BLANK_LINE = '<p>&nbsp;</p>'; // an empty line in Teams: between the tags of a card reply, and before "Run by"
   const NO_SHOT = "<p><i>(screenshot in the portal's History)</i></p>";
 
   /** { width, height } of a JPEG or PNG image, or null. */
@@ -186,13 +187,14 @@
    */
   function cardEntry(it, image) {
     const parts = replyParts(it, image, it.code);
-    const entry = { match: `${it.code} ||`, content: parts.content };
+    const entry = { match: `${it.code} ||`, content: parts.content + BLANK_LINE }; // blank line after each tag
     if (parts.hostedContents) entry.image = parts.hostedContents[0];
     return entry;
   }
 
+  /** "Run by …" on a line of its own, in italics. */
   function byLine(batch, it) {
-    return `<p>${esc(runLabel(batch, it))}</p>`;
+    return `<p><i>${esc(runLabel(batch, it))}</i></p>`;
   }
 
   /**
